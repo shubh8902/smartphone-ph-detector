@@ -1,0 +1,27 @@
+# Python environments and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+secrets/
+
+# Generated local outputs
+test_results.csv
+*.log
+models/*.keras
+models/*.joblib
+
+# Duplicate legacy HDF5 exports; the deployed models are the .keras files.
+models/*.h5
