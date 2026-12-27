@@ -77,3 +77,58 @@ based on held-out validation evidence; they are not laboratory uncertainty or
 per-image probability. Image suitability checks are separate from model
 confidence. See [MODEL_COMPATIBILITY.md](./MODEL_COMPATIBILITY.md) for the
 tested Python and model-runtime versions.
+
+## Streamlit interface
+
+The repository also includes `streamlit_app.py`, which uses the same inference
+pipeline with Streamlit's upload and camera widgets. Run it locally with:
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Then open `http://localhost:8501`. Streamlit loads the three model artifacts
+from the local `models/` directory when they are present. If they are absent,
+it uses the same private Hugging Face configuration described above. For a
+Streamlit Docker deployment, build with `Dockerfile.streamlit` and expose port
+8501.
+
+### Streamlit Community Cloud
+
+Push this repository to GitHub, choose `streamlit_app.py` as the main file,
+and select Python 3.12 in Community Cloud's advanced deployment settings.
+In the app's **Secrets** field, add:
+
+```toml
+HF_TOKEN = "your-read-only-huggingface-token"
+MODEL_REPO_ID = "shubhamy8902/smartphone-ph-detector-models"
+MODEL_REVISION = "the-40-character-model-commit-hash"
+```
+
+Do not commit these secrets to GitHub. Community Cloud installs the Python
+packages from the pinned `requirements.txt` and the Linux package from
+`packages.txt`; the private model files remain outside the
+public application repository and are downloaded at startup.
+
+### Pinned deployment environment
+
+The application dependencies are explicitly pinned to these versions:
+
+| Dependency | Version |
+|---|---:|
+| Python | 3.12 |
+| Streamlit | 1.52.2 |
+| FastAPI | 0.142.2 |
+| Uvicorn | 0.54.0 |
+| python-multipart | 0.0.32 |
+| Pillow | 12.3.0 |
+| NumPy | 2.5.3 |
+| TensorFlow | 2.21.0 |
+| Keras | 3.15.1 |
+| scikit-learn | 1.6.1 |
+| joblib | 1.6.0 |
+| huggingface-hub | 1.33.0 |
+
+Select Python 3.12 in Community Cloud's Advanced settings. The current
+repository virtual environment uses a different development runtime and must
+not be used as the deployment reference.

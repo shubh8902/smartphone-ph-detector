@@ -85,6 +85,19 @@ def _validate_feature_model(feature_model: Any, expected_dimension: int, name: s
 
 
 def _download_model_files() -> dict[str, str]:
+    configured_directory = os.environ.get("MODEL_DIR", "").strip()
+    if configured_directory:
+        local_directory = Path(configured_directory)
+        local_paths = {
+            filename: local_directory / filename for filename in MODEL_FILENAMES
+        }
+        if all(path.is_file() for path in local_paths.values()):
+            return {filename: str(path) for filename, path in local_paths.items()}
+        raise FileNotFoundError(
+            f"MODEL_DIR {str(local_directory)!r} does not contain all required "
+            "model artifacts."
+        )
+
     repo_id = os.environ.get("MODEL_REPO_ID", "").strip()
     if not repo_id:
         raise RuntimeError(
