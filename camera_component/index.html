@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; color: #172b2a; background: transparent; }
+      .camera-shell { display: grid; gap: 12px; }
+      .camera-frame { position: relative; min-height: 154px; overflow: hidden; border: 1px solid #d8e9e2; border-radius: 16px; background: #eef7f3; }
+      video { display: block; width: 100%; max-height: 410px; object-fit: cover; background: #dcece5; }
+      .placeholder { display: grid; min-height: 154px; place-items: center; padding: 24px; color: #647b78; text-align: center; font-size: 14px; line-height: 1.45; }
+      .status { position: absolute; left: 12px; top: 12px; display: none; padding: 6px 9px; border-radius: 999px; color: #075d5a; background: rgba(255,255,255,.9); font-size: 12px; font-weight: 700; }
+      .error { display: none; padding: 11px 13px; border: 1px solid #f1d2c9; border-radius: 12px; color: #914c3e; background: #fff5f1; font-size: 13px; line-height: 1.4; }
+      .actions { display: flex; gap: 10px; }
+      button { min-height: 46px; flex: 1; padding: 10px 14px; border: 1px solid #0f766e; border-radius: 12px; color: #fff; background: #0f766e; cursor: pointer; font: 700 14px Inter, ui-sans-serif, system-ui, sans-serif; }
+      button.secondary { color: #075d5a; border-color: #bfded4; background: #fff; }
+      button:disabled { cursor: wait; opacity: .6; }
+      @media (min-width: 721px) { .camera-shell { max-width: 0; max-height: 0; overflow: hidden; } }
+    </style>
+  </head>
+  <body>
+    <div class="camera-shell">
+      <div class="camera-frame">
+        <div class="placeholder" id="placeholder">Your rear camera stays off until you choose <strong>Start camera</strong>.</div>
+        <video id="video" autoplay playsinline muted hidden></video>
+        <div class="status" id="status">Rear camera ready</div>
+      </div>
+      <div class="error" id="error" role="alert"></div>
+      <div class="actions">
+        <button id="start" type="button">Start camera</button>
+        <button id="capture" class="secondary" type="button" disabled>Capture Image</button>
+      </div>
+    </div>
+    <script>
+      const startButton = document.getElementById("start");
+      const captureButton = document.getElementById("capture");
+      const video = document.getElementById("video");
+      const placeholder = document.getElementById("placeholder");
+      const status = document.getElementById("status");
+      const errorBox = document.getElementById("error");
+      let stream = null;
+
+      function send(type, data) {
+        window.parent.postMessage({ isStreamlitMessage: true, type, ...data }, "*");
+      }
+      function resize() { send("streamlit:setFrameHeight", { height: document.body.scrollHeight }); }
+      function ready() { send("streamlit:componentReady", { apiVersion: 1 }); resize(); }
+      function stopCamera() {
+        if (stream) stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+        video.srcObject = null;
+        video.hidden = true;
+        status.style.display = "none";
+        captureButton.disabled = true;
+        startButton.disabled = false;
+        startButton.textContent = "Start camera";
+        placeholder.hidden = false;
+        resize();
+      }
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.style.display = "block";
+        resize();
+      }
+      async function startCamera() {
+        errorBox.style.display = "none";
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError("Camera access is not supported in this browser. Please use Upload from Gallery.");
+          return;
+        }
+        startButton.disabled = true;
+        startButton.textContent = "Opening camera…";
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+          });
+          video.srcObject = stream;
+          video.hidden = false;
+          placeholder.hidden = true;
+          status.style.display = "block";
+          captureButton.disabled = false;
+          startButton.textContent = "Camera active";
+          resize();
+        } catch (error) {
+          stopCamera();
+          const denied = error && (error.name === "NotAllowedError" || error.name === "SecurityError");
+          showError(denied ? "Camera permission was denied. Allow camera access in your browser settings or use Upload from Gallery." : "The rear camera could not be opened. Please try again or use Upload from Gallery.");
+        }
+      }
+      function captureImage() {
+        if (!stream || !video.videoWidth || !video.videoHeight) {
+          showError("The camera is still starting. Please try again in a moment.");
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+        const image = canvas.toDataURL("image/png");
+        stopCamera();
+        send("streamlit:setComponentValue", { value: image });
+      }
+      startButton.addEventListener("click", startCamera);
+      captureButton.addEventListener("click", captureImage);
+      window.addEventListener("pagehide", stopCamera);
+      window.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "streamlit:render") resize();
+      });
+      ready();
+    </script>
+  </body>
+</html>

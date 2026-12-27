@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import base64
 import hashlib
 import os
 import warnings
@@ -10,6 +11,7 @@ from io import BytesIO
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image, UnidentifiedImageError
 
 from app.image_quality import assess_image_quality
@@ -49,6 +51,34 @@ SUPPORTED_MIME_TYPES = {
     "image/png": "PNG",
     "image/webp": "WEBP",
 }
+CAMERA_COMPONENT = components.declare_component(
+    "smartph_camera",
+    path=str(Path(__file__).resolve().parent / "camera_component"),
+)
+
+
+class CapturedUpload:
+    """Small UploadedFile-compatible wrapper for a camera PNG."""
+
+    type = "image/png"
+    name = "smartph-camera-capture.png"
+
+    def __init__(self, contents: bytes):
+        self._contents = contents
+
+    def getvalue(self) -> bytes:
+        return self._contents
+
+
+def camera_capture() -> CapturedUpload | None:
+    """Render the explicit camera control and decode its returned PNG."""
+    value = CAMERA_COMPONENT(key="smartph-camera", default=None)
+    if not isinstance(value, str) or not value.startswith("data:image/png;base64,"):
+        return None
+    try:
+        return CapturedUpload(base64.b64decode(value.split(",", 1)[1], validate=True))
+    except (ValueError, TypeError):
+        return None
 
 
 @st.cache_resource(show_spinner=False)
@@ -344,8 +374,8 @@ with upload_tab:
         unsafe_allow_html=True,
     )
 with camera_tab:
-    st.caption("Your camera opens only after you choose this tab. On supported phones, select the rear-facing camera for the clearest strip photo.")
-    captured_file = st.camera_input("Capture a pH strip", label_visibility="visible")
+    st.caption("Camera access is requested only when you press Start camera. SmartPH prefers the rear-facing camera and closes it immediately after capture.")
+    captured_file = camera_capture()
 
 if captured_file is not None:
     captured_fingerprint = upload_fingerprint(captured_file)
