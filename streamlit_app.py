@@ -215,7 +215,8 @@ def inject_styles() -> None:
         [data-testid='stFileUploaderDropzoneInstructions'] { color: var(--ink-soft); }
         .stButton > button { min-height: 3.15rem; border-radius: .85rem; border: 1px solid transparent; font-weight: 700; transition: transform .18s ease, box-shadow .18s ease; }
         .stButton > button:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(8,127,121,.16); }
-        .stButton > button[kind='primary'] { background: var(--teal); color: white; }
+        .stButton > button[kind='primary'], .stButton > button[data-testid='stBaseButton-primary'] { background: var(--teal); color: #fff !important; -webkit-text-fill-color: #fff; }
+        .stButton > button[kind='primary'] *, .stButton > button[data-testid='stBaseButton-primary'] * { color: #fff !important; -webkit-text-fill-color: #fff; }
         [data-testid='stImage'] img { border-radius: 1.15rem; max-height: 430px; object-fit: contain; background: #eef5f1; }
 
         .result-shell { margin-top: 1.4rem; border-radius: 1.4rem; padding: 1.35rem; color: var(--ink); background: linear-gradient(135deg, #e8f6ec, #eff9f5); border: 1px solid #d0e9dc; }
