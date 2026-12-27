@@ -1,10 +1,11 @@
-"""Streamlit interface for the smartphone pH detector."""
+"""Responsive Streamlit interface for the smartphone pH detector."""
 
 from __future__ import annotations
 
+import html
+import os
 import warnings
 from io import BytesIO
-import os
 from pathlib import Path
 
 import streamlit as st
@@ -91,77 +92,254 @@ def decode_image(uploaded_file) -> Image.Image:
         raise ValueError("The image dimensions exceed the allowed limit.") from None
 
 
+def inject_styles() -> None:
+    st.markdown(
+        """
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+        :root {
+          --ink: #102a2b;
+          --ink-soft: #577071;
+          --paper: #f6faf8;
+          --panel: rgba(255, 255, 255, .82);
+          --line: #dce9e3;
+          --teal: #087f79;
+          --teal-dark: #075d5a;
+          --mint: #dff4e9;
+          --lime: #d7ef75;
+          --coral: #ef806a;
+        }
+
+        .stApp {
+          background:
+            radial-gradient(circle at 8% 4%, rgba(215, 239, 117, .28), transparent 24rem),
+            radial-gradient(circle at 92% 12%, rgba(126, 211, 191, .18), transparent 28rem),
+            var(--paper);
+          color: var(--ink);
+          font-family: 'DM Sans', sans-serif;
+        }
+        .block-container { max-width: 1180px; padding: 2rem 2rem 3rem; }
+        h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; color: var(--ink); letter-spacing: -.03em; }
+        h1 { font-size: clamp(2.35rem, 5vw, 4.65rem); line-height: .96; margin: 0; }
+        h2 { font-size: 1.35rem; }
+        p { color: var(--ink-soft); }
+        [data-testid='stHeader'] { background: transparent; }
+        [data-testid='stToolbar'] { right: 1rem; }
+
+        .brand-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3rem; }
+        .brand { display: flex; align-items: center; gap: .7rem; color: var(--ink); font-weight: 700; letter-spacing: -.02em; }
+        .brand-mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .75rem; color: var(--teal-dark); background: var(--lime); font-size: 1.2rem; box-shadow: 0 8px 22px rgba(8, 127, 121, .14); }
+        .brand strong { color: var(--teal); }
+        .private-pill { border: 1px solid var(--line); border-radius: 999px; padding: .48rem .8rem; color: var(--ink-soft); background: rgba(255,255,255,.55); font-size: .76rem; font-weight: 600; }
+
+        .hero { display: grid; grid-template-columns: 1.06fr .94fr; gap: 3rem; align-items: center; margin-bottom: 2.25rem; }
+        .eyebrow { color: var(--teal); font-weight: 700; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 1rem; }
+        .hero-copy { font-size: 1.08rem; line-height: 1.6; max-width: 34rem; margin: 1.25rem 0 1.5rem; }
+        .hero-note { display: flex; gap: .6rem; align-items: center; color: var(--ink-soft); font-size: .82rem; }
+        .hero-note-dot { width: .5rem; height: .5rem; border-radius: 50%; background: #4dbd83; box-shadow: 0 0 0 .28rem rgba(77,189,131,.14); }
+        .hero-visual { position: relative; min-height: 245px; border: 1px solid rgba(8,127,121,.12); border-radius: 2rem; overflow: hidden; background: linear-gradient(140deg, #eaf7ed, #e0f2ee); box-shadow: 0 20px 60px rgba(16, 77, 63, .12); }
+        .hero-visual:before, .hero-visual:after { content: ''; position: absolute; border-radius: 50%; filter: blur(1px); }
+        .hero-visual:before { width: 13rem; height: 13rem; right: -2rem; top: -4rem; background: rgba(215,239,117,.7); }
+        .hero-visual:after { width: 10rem; height: 10rem; left: -3rem; bottom: -4rem; background: rgba(126,211,191,.5); }
+        .ph-orb { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 10.4rem; height: 10.4rem; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#e97e6d 0 20%, #eeb461 20% 34%, #d8e878 34% 48%, #79c88b 48% 61%, #59bfc4 61% 76%, #697bc6 76% 100%); box-shadow: 0 20px 30px rgba(16,42,43,.18); }
+        .ph-orb:after { content: 'pH'; display: grid; place-items: center; width: 7.3rem; height: 7.3rem; border-radius: 50%; background: rgba(255,255,255,.88); color: var(--ink); font-family: 'Space Grotesk'; font-size: 2.6rem; font-weight: 700; }
+        .hero-label { position: absolute; z-index: 2; right: 1.5rem; bottom: 1.35rem; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.86); padding: .55rem .75rem; border-radius: .8rem; color: var(--ink); font-size: .74rem; font-weight: 700; }
+
+        .section-label { color: var(--teal); font-size: .73rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin: 0 0 .45rem; }
+        .workspace { border: 1px solid var(--line); border-radius: 1.6rem; padding: 1.5rem; background: var(--panel); box-shadow: 0 18px 50px rgba(16,42,43,.06); backdrop-filter: blur(12px); }
+        .workspace-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; }
+        .workspace-head h2 { margin: 0; }
+        .workspace-help { margin: 0; font-size: .84rem; }
+        [data-testid='stTabs'] button { color: var(--ink-soft); font-weight: 700; }
+        [data-testid='stTabs'] button[aria-selected='true'] { color: var(--teal); }
+        [data-testid='stFileUploader'] { border: 1px dashed #a7cbc0; border-radius: 1.15rem; background: rgba(239,250,244,.72); padding: .55rem; }
+        [data-testid='stCameraInput'] { border-radius: 1.15rem; overflow: hidden; }
+        [data-testid='stFileUploaderDropzone'] { background: transparent; border: 0; }
+        [data-testid='stFileUploaderDropzoneInstructions'] { color: var(--ink-soft); }
+        .stButton > button { min-height: 3.15rem; border-radius: .85rem; border: 1px solid transparent; font-weight: 700; transition: transform .18s ease, box-shadow .18s ease; }
+        .stButton > button:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(8,127,121,.16); }
+        .stButton > button[kind='primary'] { background: var(--teal); color: white; }
+        [data-testid='stImage'] img { border-radius: 1.15rem; max-height: 430px; object-fit: contain; background: #eef5f1; }
+
+        .result-shell { margin-top: 1.4rem; border-radius: 1.4rem; padding: 1.35rem; color: var(--ink); background: linear-gradient(135deg, #e8f6ec, #eff9f5); border: 1px solid #d0e9dc; }
+        .result-kicker { display: flex; justify-content: space-between; align-items: center; color: var(--teal); font-size: .72rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+        .confidence-chip { color: var(--teal-dark); background: #d7efb9; border-radius: 999px; padding: .36rem .62rem; letter-spacing: 0; font-size: .72rem; }
+        .result-main { display: flex; align-items: end; gap: .6rem; margin: 1.2rem 0 1.35rem; }
+        .result-number { font: 700 clamp(3.8rem, 9vw, 6rem)/.86 'Space Grotesk', sans-serif; letter-spacing: -.08em; color: var(--ink); }
+        .result-unit { color: var(--ink-soft); font-size: .9rem; margin-bottom: .35rem; }
+        .result-range { margin-left: auto; text-align: right; color: var(--ink-soft); font-size: .78rem; }
+        .result-range strong { display: block; color: var(--ink); font: 600 1.2rem 'Space Grotesk', sans-serif; margin-top: .25rem; }
+        .scale-wrap { margin: .35rem 0 1.2rem; }
+        .scale-track { height: .75rem; border-radius: 999px; background: linear-gradient(90deg, #e97e6d, #eeb461, #d8e878, #79c88b, #59bfc4, #697bc6); position: relative; box-shadow: inset 0 1px 2px rgba(16,42,43,.14); }
+        .scale-marker { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 1.45rem; height: 1.45rem; border: 4px solid white; border-radius: 50%; background: var(--ink); box-shadow: 0 3px 10px rgba(16,42,43,.25); }
+        .scale-labels { display: flex; justify-content: space-between; margin-top: .45rem; color: var(--ink-soft); font-size: .7rem; }
+        .detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .65rem; }
+        .detail { border: 1px solid rgba(8,127,121,.12); border-radius: .85rem; padding: .75rem; background: rgba(255,255,255,.58); }
+        .detail-label { display: block; color: var(--ink-soft); font-size: .68rem; margin-bottom: .25rem; }
+        .detail-value { color: var(--ink); font-weight: 700; font-size: .9rem; }
+        .quality-box { margin-top: .8rem; border-radius: .95rem; padding: .85rem 1rem; background: rgba(255,255,255,.64); border: 1px solid rgba(8,127,121,.12); }
+        .quality-box.good { border-color: rgba(77,189,131,.35); }
+        .quality-title { display: flex; justify-content: space-between; gap: 1rem; color: var(--ink); font-weight: 700; font-size: .88rem; }
+        .quality-copy { color: var(--ink-soft); font-size: .76rem; margin: .3rem 0 0; }
+        .warning-box { color: #835323; background: #fff5dc; border-color: #f0d6a2; }
+        .about-strip { display: flex; gap: .8rem; align-items: center; margin-top: 1.4rem; padding: .85rem 1rem; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: .78rem; }
+        .footer { display: flex; justify-content: space-between; gap: 1rem; color: #78908c; font-size: .72rem; padding: 1.5rem .25rem 0; }
+        @media (max-width: 720px) {
+          .block-container { padding: 1rem 1rem 2rem; }
+          .brand-row { margin-bottom: 2.25rem; }
+          .private-pill { font-size: .68rem; padding: .4rem .58rem; }
+          .hero { display: block; margin-bottom: 1.5rem; }
+          .hero-visual { min-height: 185px; margin-top: 1.35rem; border-radius: 1.35rem; }
+          .ph-orb { width: 7.7rem; height: 7.7rem; }
+          .ph-orb:after { width: 5.4rem; height: 5.4rem; font-size: 2rem; }
+          .workspace { padding: 1rem; border-radius: 1.2rem; }
+          .workspace-head { display: block; }
+          .workspace-help { margin-top: .3rem; }
+          .result-main { align-items: end; }
+          .result-range { font-size: .7rem; }
+          .result-range strong { font-size: 1rem; }
+          .detail-grid { grid-template-columns: 1fr 1fr; }
+          .footer { display: block; line-height: 1.6; }
+        }
+        @media (max-width: 390px) {
+          .private-pill { display: none; }
+          .result-main { display: block; }
+          .result-range { text-align: left; margin: .85rem 0 0; }
+          .detail-grid { grid-template-columns: 1fr; }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_header() -> None:
+    st.markdown(
+        """
+        <div class="brand-row">
+          <div class="brand"><span class="brand-mark">⌁</span><span>pH <strong>fieldnote</strong></span></div>
+          <div class="private-pill">● Private by design</div>
+        </div>
+        <div class="hero">
+          <div>
+            <p class="eyebrow">Personal pH estimate</p>
+            <h1>Read the color.<br>Know the chemistry.</h1>
+            <p class="hero-copy">Capture or upload a clear indicator-strip image and get a model-based pH estimate in seconds.</p>
+            <div class="hero-note"><span class="hero-note-dot"></span> Images are processed for analysis and not saved</div>
+          </div>
+          <div class="hero-visual" aria-hidden="true"><div class="ph-orb"></div><div class="hero-label">0 acidic&nbsp;&nbsp;·&nbsp;&nbsp;7 neutral&nbsp;&nbsp;·&nbsp;&nbsp;14 alkaline</div></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_scale(prediction: float) -> None:
+    position = min(100.0, max(0.0, prediction / 14.0 * 100.0))
+    st.markdown(
+        f"""
+        <div class="scale-wrap" aria-label="pH scale from 0 to 14, estimate {prediction:.2f}">
+          <div class="scale-track"><div class="scale-marker" style="left:{position:.2f}%"></div></div>
+          <div class="scale-labels"><span>0 · acidic</span><span>7 · neutral</span><span>14 · alkaline</span></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_result(result: dict, quality) -> None:
     prediction = float(result["prediction"])
     lower = float(result["lower_bound"])
     upper = float(result["upper_bound"])
+    confidence = float(result["confidence_score"])
+    quality_status = html.escape(quality.quality_status.title())
+    quality_message = html.escape(quality.message)
+    quality_class = "good" if quality.quality_status == "good" else ""
 
-    st.subheader("pH estimate")
-    first, second, third = st.columns(3)
-    first.metric("Estimated pH", f"{prediction:.2f}")
-    second.metric("Estimated range", f"{lower:.2f} – {upper:.2f}")
-    third.metric(
-        "Prediction confidence",
-        f"{float(result['confidence_score']):.1f}/100",
-        result["confidence_label"],
+    st.markdown(
+        f"""
+        <div class="result-shell" aria-live="polite">
+          <div class="result-kicker"><span>Your estimate</span><span class="confidence-chip">{html.escape(str(result['confidence_label']))} confidence</span></div>
+          <div class="result-main"><div><div class="result-number">{prediction:.2f}</div><div class="result-unit">estimated pH</div></div><div class="result-range">95% model range<strong>{lower:.2f} – {upper:.2f}</strong></div></div>
+        """,
+        unsafe_allow_html=True,
     )
-
-    st.progress(min(1.0, max(0.0, prediction / 14.0)), text="pH scale: 0 to 14")
-    st.info(result["note"])
-
-    st.subheader("Image quality")
-    st.write(
-        f"{quality.quality_status.title()} — "
-        f"{quality.quality_score:.0f}/100. {quality.message}"
+    render_scale(prediction)
+    st.markdown(
+        f"""
+          <div class="detail-grid">
+            <div class="detail"><span class="detail-label">Confidence score</span><span class="detail-value">{confidence:.1f}/100</span></div>
+            <div class="detail"><span class="detail-label">Image quality</span><span class="detail-value">{quality_status} · {quality.quality_score:.0f}/100</span></div>
+            <div class="detail"><span class="detail-label">Model interval</span><span class="detail-value">{float(result['interval_level']) * 100:.0f}% held-out</span></div>
+          </div>
+          <div class="quality-box {quality_class}"><div class="quality-title"><span>Image quality check</span><span>{quality.quality_score:.0f}/100</span></div><p class="quality-copy">{quality_message}</p></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
     if quality.warnings:
         st.warning(" ".join(quality.warnings))
-
-    with st.expander("Technical details"):
-        st.write(f"Tree disagreement (standard deviation): {result['tree_std']:.4f}")
-        st.write(f"Uncertainty type: {result['uncertainty_type']}")
-        st.write(f"Interval level: {float(result['interval_level']) * 100:.0f}%")
+    st.caption(result["note"])
 
 
-st.set_page_config(
-    page_title="Smartphone pH Detector",
-    page_icon="🧪",
-    layout="centered",
-)
-
-st.title("🧪 Smartphone pH Detector")
-st.caption("Capture or upload an image of a pH indicator strip to estimate its pH.")
-
-uploaded_file = st.camera_input("Capture a pH strip")
-if uploaded_file is None:
-    uploaded_file = st.file_uploader(
-        "Or upload a strip image",
-        type=["jpg", "jpeg", "png", "webp"],
-        help="Use even lighting and keep the strip in focus. Maximum size: 10 MB.",
+def render_footer() -> None:
+    st.markdown(
+        """
+        <div class="footer"><span>For informational use · not a laboratory measurement</span><span>ResNet50V2 + MobileNetV2 + Random Forest</span></div>
+        """,
+        unsafe_allow_html=True,
     )
 
-if uploaded_file is not None:
-    st.image(uploaded_file, caption="Selected image", use_container_width=True)
-    if st.button("Analyze pH", type="primary", use_container_width=True):
+
+st.set_page_config(page_title="Smartphone pH Detector", page_icon="🧪", layout="wide", initial_sidebar_state="collapsed")
+inject_styles()
+render_header()
+
+st.markdown('<div class="workspace"><div class="workspace-head"><div><p class="section-label">Step 01</p><h2>Bring your indicator strip</h2></div><p class="workspace-help">Use even light and keep the strip in focus.</p></div>', unsafe_allow_html=True)
+camera_tab, upload_tab = st.tabs(["📷  Use camera", "✦  Upload image"])
+with camera_tab:
+    captured_file = st.camera_input("Take a clear photo of the strip", label_visibility="collapsed")
+with upload_tab:
+    uploaded_file = st.file_uploader(
+        "Drop a JPG, PNG or WebP here",
+        type=["jpg", "jpeg", "png", "webp"],
+        help="Maximum size: 10 MB. The original file is sent unchanged for backend analysis.",
+        label_visibility="visible",
+    )
+selected_file = captured_file or uploaded_file
+
+if selected_file is not None:
+    st.image(selected_file, caption="Ready to analyze", use_container_width=True)
+    if st.button("Analyze pH  →", type="primary", use_container_width=True):
         try:
-            image = decode_image(uploaded_file)
+            image = decode_image(selected_file)
             quality = assess_image_quality(image)
             if quality.should_reject:
                 st.error(quality.message)
                 if quality.warnings:
                     st.warning(" ".join(quality.warnings))
             else:
-                with st.spinner("Loading models and analyzing the image..."):
+                with st.spinner("Reading the strip and calibrating the estimate..."):
                     load_application_models()
                     result = predict_ph_with_uncertainty(image)
-                render_result(result, quality)
+                st.session_state["result"] = result
+                st.session_state["quality"] = quality
         except ValueError as error:
             st.error(str(error))
         except Exception:
             st.error("Prediction failed. Please try again.")
 
-st.divider()
-st.caption(
-    "This is a model-based estimate, not a laboratory measurement. "
-    "Uploaded images are processed for prediction and are not saved by the app."
-)
+st.markdown('</div>', unsafe_allow_html=True)
+
+if "result" in st.session_state and "quality" in st.session_state:
+    render_result(st.session_state["result"], st.session_state["quality"])
+else:
+    st.markdown(
+        """
+        <div class="about-strip"><span>✦</span><span>Your result will include an estimate, a validation-based range, and a separate image-quality check.</span></div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+render_footer()
