@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import hashlib
 import os
 import warnings
 from io import BytesIO
@@ -92,6 +93,28 @@ def decode_image(uploaded_file) -> Image.Image:
         raise ValueError("The image dimensions exceed the allowed limit.") from None
 
 
+def upload_fingerprint(uploaded_file) -> str:
+    """Return a stable fingerprint so camera captures are analyzed once."""
+    return hashlib.sha256(uploaded_file.getvalue()).hexdigest()
+
+
+def analyze_image(uploaded_file) -> None:
+    """Run the unchanged validation and inference pipeline for one upload."""
+    image = decode_image(uploaded_file)
+    quality = assess_image_quality(image)
+    if quality.should_reject:
+        st.error(quality.message)
+        if quality.warnings:
+            st.warning(" ".join(quality.warnings))
+        return
+
+    with st.spinner("Checking the image and estimating pH..."):
+        load_application_models()
+        result = predict_ph_with_uncertainty(image)
+    st.session_state["result"] = result
+    st.session_state["quality"] = quality
+
+
 def inject_styles() -> None:
     st.markdown(
         """
@@ -153,6 +176,9 @@ def inject_styles() -> None:
         .workspace-help { margin: 0; font-size: .84rem; }
         [data-testid='stTabs'] button { color: var(--ink-soft); font-weight: 700; }
         [data-testid='stTabs'] button[aria-selected='true'] { color: var(--teal); }
+        .desktop-guide { display: flex; gap: .9rem; align-items: center; margin-top: .9rem; padding: .9rem 1rem; border: 1px solid #d9e9e3; border-radius: 1rem; background: #f1f8f5; color: var(--ink-soft); font-size: .8rem; line-height: 1.45; }
+        .desktop-guide strong { display: block; color: var(--ink); margin-bottom: .15rem; }
+        .guide-icon { flex: 0 0 2.35rem; display: grid; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: .7rem; color: var(--teal-dark); background: var(--mint); }
         [data-testid='stFileUploader'] { border: 1px dashed #a7cbc0; border-radius: 1.15rem; background: rgba(239,250,244,.72); padding: .55rem; }
         [data-testid='stCameraInput'] { border-radius: 1.15rem; overflow: hidden; }
         [data-testid='stFileUploaderDropzone'] { background: transparent; border: 0; }
@@ -202,6 +228,9 @@ def inject_styles() -> None:
           .detail-grid { grid-template-columns: 1fr 1fr; }
           .footer { display: block; line-height: 1.6; }
         }
+        @media (min-width: 721px) {
+          [data-testid='stTabs'] button:nth-child(2) { display: none; }
+        }
         @media (max-width: 390px) {
           .private-pill { display: none; }
           .result-main { display: block; }
@@ -218,14 +247,14 @@ def render_header() -> None:
     st.markdown(
         """
         <div class="brand-row">
-          <div class="brand"><span class="brand-mark">⌁</span><span>pH <strong>fieldnote</strong></span></div>
+          <div class="brand"><span class="brand-mark"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M16 3.5c-4.1 6.1-8.4 10.6-8.4 16a8.4 8.4 0 0 0 16.8 0c0-5.4-4.3-9.9-8.4-16Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 20.5c.5 2.1 1.7 3.3 3.8 3.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="24.7" cy="8" r="3.2" fill="currentColor"/><path d="M24.7 6.4v3.2M23.1 8h3.2" stroke="#d7ef75" stroke-width="1.1" stroke-linecap="round"/></svg></span><span>Smart<strong>PH</strong></span></div>
           <div class="private-pill">● Private by design</div>
         </div>
         <div class="hero">
           <div>
-            <p class="eyebrow">Personal pH estimate</p>
-            <h1>Read the color.<br>Know the chemistry.</h1>
-            <p class="hero-copy">Capture or upload a clear indicator-strip image and get a model-based pH estimate in seconds.</p>
+            <p class="eyebrow">Smart sensing · smarter chemistry</p>
+            <h1>Understand the color.<br>Measure with confidence.</h1>
+            <p class="hero-copy">AI-powered smartphone pH estimation using computer vision. Capture or upload a clear indicator-strip image and get a model-based estimate in seconds.</p>
             <div class="hero-note"><span class="hero-note-dot"></span> Images are processed for analysis and not saved</div>
           </div>
           <div class="hero-visual" aria-hidden="true"><div class="ph-orb"></div><div class="hero-label">0 acidic&nbsp;&nbsp;·&nbsp;&nbsp;7 neutral&nbsp;&nbsp;·&nbsp;&nbsp;14 alkaline</div></div>
@@ -286,20 +315,18 @@ def render_result(result: dict, quality) -> None:
 def render_footer() -> None:
     st.markdown(
         """
-        <div class="footer"><span>For informational use · not a laboratory measurement</span><span>ResNet50V2 + MobileNetV2 + Random Forest</span></div>
+        <div class="footer"><span>SmartPH · for informational use, not a laboratory measurement</span><span>Computer vision for everyday chemistry</span></div>
         """,
         unsafe_allow_html=True,
     )
 
 
-st.set_page_config(page_title="Smartphone pH Detector", page_icon="🧪", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="SmartPH | Smart sensing. Smarter chemistry.", page_icon="assets/smartph-mark.svg", layout="wide", initial_sidebar_state="collapsed")
 inject_styles()
 render_header()
 
 st.markdown('<div class="workspace"><div class="workspace-head"><div><p class="section-label">Step 01</p><h2>Bring your indicator strip</h2></div><p class="workspace-help">Use even light and keep the strip in focus.</p></div>', unsafe_allow_html=True)
-camera_tab, upload_tab = st.tabs(["📷  Use camera", "✦  Upload image"])
-with camera_tab:
-    captured_file = st.camera_input("Take a clear photo of the strip", label_visibility="collapsed")
+upload_tab, camera_tab = st.tabs(["Upload from Gallery", "Capture Image"])
 with upload_tab:
     uploaded_file = st.file_uploader(
         "Drop a JPG, PNG or WebP here",
@@ -307,24 +334,35 @@ with upload_tab:
         help="Maximum size: 10 MB. The original file is sent unchanged for backend analysis.",
         label_visibility="visible",
     )
-selected_file = captured_file or uploaded_file
+    st.markdown(
+        """
+        <div class="desktop-guide">
+          <div class="guide-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 6h4M10 18h4"/></svg></div>
+          <div><strong>On a laptop?</strong> Upload an existing strip image here. For a fresh photo, open SmartPH on your smartphone and use Capture Image.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+with camera_tab:
+    st.caption("Your camera opens only after you choose this tab. On supported phones, select the rear-facing camera for the clearest strip photo.")
+    captured_file = st.camera_input("Capture a pH strip", label_visibility="visible")
 
-if selected_file is not None:
-    st.image(selected_file, caption="Ready to analyze", use_container_width=True)
-    if st.button("Analyze pH  →", type="primary", use_container_width=True):
+if captured_file is not None:
+    captured_fingerprint = upload_fingerprint(captured_file)
+    if st.session_state.get("camera_fingerprint") != captured_fingerprint:
+        st.session_state["camera_fingerprint"] = captured_fingerprint
         try:
-            image = decode_image(selected_file)
-            quality = assess_image_quality(image)
-            if quality.should_reject:
-                st.error(quality.message)
-                if quality.warnings:
-                    st.warning(" ".join(quality.warnings))
-            else:
-                with st.spinner("Reading the strip and calibrating the estimate..."):
-                    load_application_models()
-                    result = predict_ph_with_uncertainty(image)
-                st.session_state["result"] = result
-                st.session_state["quality"] = quality
+            st.success("Image captured. Starting analysis…")
+            analyze_image(captured_file)
+        except ValueError as error:
+            st.error(str(error))
+        except Exception:
+            st.error("Prediction failed. Please try again.")
+elif uploaded_file is not None:
+    st.image(uploaded_file, caption="Ready to analyze", use_container_width=True)
+    if st.button("Analyze Image  →", type="primary", use_container_width=True):
+        try:
+            analyze_image(uploaded_file)
         except ValueError as error:
             st.error(str(error))
         except Exception:
@@ -341,5 +379,14 @@ else:
         """,
         unsafe_allow_html=True,
     )
+
+st.markdown(
+    """
+    <div class="about-strip"><span>01</span><span><strong>Capture with care.</strong> Place the strip flat, use soft even light, avoid glare, and keep the full strip in focus.</span></div>
+    <div class="about-strip"><span>02</span><span><strong>SmartPH reads the color.</strong> Two vision models extract the strip's visual signature before the calibrated ensemble estimates pH.</span></div>
+    <div class="about-strip"><span>03</span><span><strong>Use the result as a guide.</strong> The interval and confidence score summarize model evidence; they are not a laboratory measurement or a per-image probability.</span></div>
+    """,
+    unsafe_allow_html=True,
+)
 
 render_footer()

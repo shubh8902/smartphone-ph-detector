@@ -1,13 +1,14 @@
 ---
-title: Smartphone pH Detector
+title: SmartPH
 emoji: 🧪
 colorFrom: green
 colorTo: blue
 ---
 
-# Smartphone pH Detector
+# SmartPH
 
 A Streamlit application that estimates pH from an image of an indicator strip.
+Smart sensing. Smarter chemistry.
 The application uses a ResNet50V2 + MobileNetV2 feature ensemble and a Random
 Forest regression model. Model artifacts are loaded from the local `models/`
 directory when explicitly configured, or downloaded server-side from the

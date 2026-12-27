@@ -17,6 +17,7 @@ RUN python -m pip install --upgrade pip \
 COPY app ./app
 COPY streamlit_app.py .
 COPY .streamlit ./.streamlit
+COPY assets ./assets
 
 EXPOSE 8501
 

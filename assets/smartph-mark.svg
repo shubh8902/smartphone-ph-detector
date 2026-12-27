@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">SmartPH</title>
+  <desc id="desc">A teal chemistry droplet with a digital sensing node.</desc>
+  <rect width="64" height="64" rx="18" fill="#D7EF75"/>
+  <path d="M32 9C24.7 19.8 16.8 28.2 16.8 39.2a15.2 15.2 0 0 0 30.4 0C47.2 28.2 39.3 19.8 32 9Z" fill="none" stroke="#075D5A" stroke-width="4"/>
+  <path d="M25.2 39.7c.8 4 3.1 6.2 7 6.8" fill="none" stroke="#075D5A" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="48.5" cy="15.5" r="7" fill="#087F79"/>
+  <path d="M48.5 11.8v7.4M44.8 15.5h7.4" stroke="#D7EF75" stroke-width="2" stroke-linecap="round"/>
+</svg>
